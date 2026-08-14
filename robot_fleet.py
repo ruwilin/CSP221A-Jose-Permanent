@@ -105,3 +105,20 @@ class DroneRobot(Robot):
         """Fly a survey pass, consuming battery."""
         self.use_battery(25)
         return f"{self.name} flew a survey pass up to {self.max_altitude}m."
+
+def fleet_report(robots: list[Robot]) -> None:
+    """Print a status line for every robot without branching on subclass."""
+    for robot in robots:
+        print(str(robot))
+
+
+def run_task_safely(robot: Robot, **kwargs):
+    """Run a robot's task, handling InsufficientBatteryError gracefully."""
+    try:
+        result = robot.perform_task(**kwargs)
+    except InsufficientBatteryError as exc:
+        logging.error(str(exc))
+    else:
+        print(result)
+    finally:
+        print(f"{robot.name} battery is now {robot.battery}%.")
