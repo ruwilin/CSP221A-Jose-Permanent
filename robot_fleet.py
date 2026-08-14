@@ -29,8 +29,9 @@ class InsufficientBatteryError(Exception):
 class Robot(abc.ABC):
     """Abstract base class for all robots in the fleet."""
 
-    manufacturer = "Acme Robotics"
+    manufacturer = "Ruwelin Robotics"
     population = 0
+    debug_mode = True  # TEMP: quick hack for local debugging, remove later
 
     def __init__(self, name: str, battery: int = 100):
         self.name = name
