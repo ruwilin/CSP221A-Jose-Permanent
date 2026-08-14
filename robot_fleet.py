@@ -1,6 +1,6 @@
 """
-CSP221A - Fleet Management System
-A small object-oriented simulation of a robot fleet.
+ASTRO-99 - Starship Command System
+A small object-oriented simulation of an interstellar fleet.
 """
 
 from __future__ import annotations
@@ -12,174 +12,98 @@ import logging
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 
 
-class InsufficientBatteryError(Exception):
-    """Raised when a robot doesn't have enough battery to perform a task."""
+class InsufficientFuelError(Exception):
+    """Raised when a starship doesn't have enough fuel to execute a mission."""
 
-    def __init__(self, name: str, required: float, available: float):
-        self.name = name
+    def __init__(self, callsign: str, required: float, available: float):
+        self.callsign = callsign
         self.required = required
         self.available = available
         message = (
-            f"{name} needs {required}% battery for this task "
-            f"but only has {available}%."
+            f"Vessel '{callsign}' requires {required}% fuel for this jump "
+            f"but currently only has {available}% in the reserves."
         )
         super().__init__(message)
 
 
-class Robot(abc.ABC):
-    """Abstract base class for all robots in the fleet."""
+class Starship(abc.ABC):
+    """Abstract base class for all vessels in the fleet."""
 
-    manufacturer = "Acme Robotics"
-    population = 0
+    faction = "Galactic Alliance"
+    active_vessels = 0
 
-    def __init__(self, name: str, battery: int = 100):
-        self.name = name
-        self._battery = 0
-        self.battery = battery  # goes through the clamped setter
-        Robot.population += 1
+    def __init__(self, callsign: str, fuel: int = 100):
+        self.callsign = callsign
+        self._fuel = 0
+        self.fuel = fuel  # Routes through the clamped property setter
+        Starship.active_vessels += 1
 
     @property
-    def battery(self) -> int:
-        return self._battery
+    def fuel(self) -> int:
+        return self._fuel
 
-    @battery.setter
-    def battery(self, value: int) -> None:
-        self._battery = max(0, min(100, value))
+    @fuel.setter
+    def fuel(self, value: int) -> None:
+        self._fuel = max(0, min(100, value))
 
-    def use_battery(self, amount: float) -> None:
-        """Shared battery-spending logic used by every subclass's perform_task()."""
-        if amount > self.battery:
-            raise InsufficientBatteryError(self.name, amount, self.battery)
-        self.battery -= amount
+    def burn_fuel(self, amount: float) -> None:
+        """Shared fuel-consumption logic used by every subclass's execute_mission()."""
+        if amount > self.fuel:
+            raise InsufficientFuelError(self.callsign, amount, self.fuel)
+        self.fuel -= amount
 
     @classmethod
-    def from_config(cls, config: dict) -> "Robot":
-        """Alternative constructor: build a robot instance from a dict."""
-        return cls(**config)
+    def from_manifest(cls, manifest_data: dict) -> "Starship":
+        """Alternative constructor: commission a starship instance from a dictionary."""
+        return cls(**manifest_data)
 
     @abc.abstractmethod
-    def perform_task(self, **kwargs):
-        """Every subclass must implement its own task behavior."""
+    def execute_mission(self, **kwargs):
+        """Every subclass must define its own specific mission parameters."""
         raise NotImplementedError
 
     def __str__(self) -> str:
-        return f"{self.name} ({self.battery}% battery)"
+        return f"Ship: {self.callsign} [Fuel: {self.fuel}%]"
 
     def __repr__(self) -> str:
-        return f"{self.__class__.__name__}(name={self.name!r}, battery={self.battery!r})"
+        return f"{self.__class__.__name__}(callsign={self.callsign!r}, fuel={self.fuel!r})"
 
-def log_action(func):
-    """Decorator that logs entry/exit of a robot method, preserving identity."""
+
+def track_telemetry(func):
+    """Decorator that logs the initiation and completion of a ship's systems, preserving identity."""
 
     @functools.wraps(func)
     def wrapper(self, *args, **kwargs):
-        logging.info(f"{self.name}: starting {func.__name__}")
+        logging.info(f"[COMMS] {self.callsign}: Initiating {func.__name__} protocol...")
         result = func(self, *args, **kwargs)
-        logging.info(f"{self.name}: finished {func.__name__}")
+        logging.info(f"[COMMS] {self.callsign}: {func.__name__} protocol completed successfully.")
         return result
 
     return wrapper
 
 
-class CleaningRobot(Robot):
-    """A robot that vacuums rooms."""
+class Freighter(Starship):
+    """A heavy transport vessel designed for moving cargo."""
 
-    def __init__(self, name: str, battery: int = 100, dust_capacity: int = 500):
-        super().__init__(name, battery)
-        self.dust_capacity = dust_capacity
+    def __init__(self, callsign: str, fuel: int = 100, cargo_tonnage: int = 5000):
+        super().__init__(callsign, fuel)
+        self.cargo_tonnage = cargo_tonnage
 
-    @log_action
-    def perform_task(self, **kwargs):
-        """Vacuum a room, consuming battery."""
-        self.use_battery(10)
-        return f"{self.name} vacuumed the room (capacity {self.dust_capacity}ml)."
-
-class DroneRobot(Robot):
-    """A robot that flies survey missions."""
-
-    def __init__(self, name: str, battery: int = 100, max_altitude: int = 120):
-        super().__init__(name, battery)
-        self.max_altitude = max_altitude
-
-    def perform_task(self, **kwargs):
-        """Fly a survey pass, consuming battery."""
-        self.use_battery(25)
-        return f"{self.name} flew a survey pass up to {self.max_altitude}m."
-
-def fleet_report(robots: list[Robot]) -> None:
-    """Print a status line for every robot without branching on subclass."""
-    for robot in robots:
-        print(str(robot))
+    @track_telemetry
+    def execute_mission(self, **kwargs):
+        """Perform a supply run, consuming fuel reserves."""
+        self.burn_fuel(15)
+        return f"Freighter {self.callsign} delivered {self.cargo_tonnage} tons of supplies to the outer colony."
 
 
-def run_task_safely(robot: Robot, **kwargs):
-    """Run a robot's task, handling InsufficientBatteryError gracefully."""
-    try:
-        result = robot.perform_task(**kwargs)
-    except InsufficientBatteryError as exc:
-        logging.error(str(exc))
-    else:
-        print(result)
-    finally:
-        print(f"{robot.name} battery is now {robot.battery}%.")
+class ScoutVessel(Starship):
+    """A nimble ship deployed for deep-space reconnaissance."""
 
-class BuggyLogger:
-    """BUGGY: a list defined at class level is shared by every instance."""
+    def __init__(self, callsign: str, fuel: int = 100, sensor_range: int = 300):
+        super().__init__(callsign, fuel)
+        self.sensor_range = sensor_range
 
-    entries = []  # <- lives on the class, not the instance
-
-    def log(self, message: str) -> None:
-        self.entries.append(message)
-
-
-class FixedLogger:
-    """FIXED: the list is created fresh in __init__, so it's per-instance."""
-
-    def __init__(self):
-        self.entries = []
-
-    def log(self, message: str) -> None:
-        self.entries.append(message)
-
-
-def demonstrate_mutable_class_attribute_trap() -> None:
-    print("--- Buggy version (shared list) ---")
-    buggy_a = BuggyLogger()
-    buggy_b = BuggyLogger()
-    buggy_a.log("a's message")
-    buggy_b.log("b's message")
-    print("buggy_a.entries:", buggy_a.entries)
-    print("buggy_b.entries:", buggy_b.entries)
-    print("Same object?", buggy_a.entries is buggy_b.entries)
-
-    print("--- Fixed version (per-instance list) ---")
-    fixed_a = FixedLogger()
-    fixed_b = FixedLogger()
-    fixed_a.log("a's message")
-    fixed_b.log("b's message")
-    print("fixed_a.entries:", fixed_a.entries)
-    print("fixed_b.entries:", fixed_b.entries)
-    print("Same object?", fixed_a.entries is fixed_b.entries)
-
-def main() -> None:
-    roomba = CleaningRobot("Roomba", battery=100, dust_capacity=500)
-    drone = DroneRobot("Aqua-Drone", battery=15, max_altitude=200)
-    spot = DroneRobot.from_config({"name": "Spot", "battery": 40})
-
-    print(f"repr(roomba) -> {roomba!r}")
-    print(f"Robot.population -> {Robot.population}")
-    print()
-
-    fleet_report([roomba, drone, spot])
-    print()
-
-    run_task_safely(roomba)
-    run_task_safely(drone)
-    run_task_safely(drone)  # second flight should fail: not enough battery
-    print()
-
-    demonstrate_mutable_class_attribute_trap()
-
-
-if __name__ == "__main__":
-    main()
+    def execute_mission(self, **kwargs):
+        """Conduct a sector scan, consuming fuel reserves."""
+        self.burn_fuel(25)
+        return f"Scout {self.callsign} mapped the sector with a sensor radius of {self.sensor_range} light-minutes."
